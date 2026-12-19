@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="https://github.com/jyothendra-offsec/offsec-codex/actions/workflows/ci.yml"><img src="https://github.com/jyothendra-offsec/offsec-codex/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/techniques-88-e23c3c.svg" alt="techniques">
-  <img src="https://img.shields.io/badge/ATT%26CK%20mapped-132%20IDs-0b7285.svg" alt="ATT&CK">
+  <img src="https://img.shields.io/badge/techniques-167-e23c3c.svg" alt="techniques">
+  <img src="https://img.shields.io/badge/ATT%26CK%20mapped-180%20IDs-0b7285.svg" alt="ATT&CK">
   <img src="https://img.shields.io/badge/PRs-welcome-success.svg" alt="PRs welcome">
   <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT">
 </p>
@@ -22,9 +22,11 @@ ATT&CK, tagged by platform and tool, and — crucially — **paired with detecti
 and remediation**. It reads beautifully for humans *and* parses cleanly for
 tools.
 
-> **88 techniques** across **14 categories**, mapped to
-> **132 MITRE ATT&CK IDs** — every one with copy-paste commands,
+> **167 techniques** across **14 categories**, mapped to
+> **180 MITRE ATT&CK IDs** — every one with copy-paste commands,
 > OPSEC notes, and a fix. Browse the **[INDEX](INDEX.md)**.
+>
+> 🌐 **Live site:** https://jyothendra-offsec.github.io/offsec-codex/ — searchable; filter by ATT&CK / category / platform.
 
 > ⚠️ **Authorized use only.** This documents publicly-known techniques for
 > authorized testing, defense and training. Using them against systems you don't
