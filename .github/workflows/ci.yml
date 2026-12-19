@@ -1,0 +1,24 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tooling deps
+        run: pip install pyyaml
+      - name: Validate every technique against the schema
+        run: python tools/validate.py
+      - name: Index is up to date
+        run: python tools/build_index.py --check
+      - name: Search tool works
+        run: python tools/search.py --category credential-access >/dev/null

@@ -1,0 +1,51 @@
+name: New technique
+description: Propose a technique to add to the codex
+title: "[technique] <name>"
+labels: ["new-technique"]
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Technique name
+      placeholder: Kerberoasting
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - reconnaissance
+        - initial-access
+        - execution
+        - persistence
+        - privilege-escalation
+        - credential-access
+        - discovery
+        - lateral-movement
+        - tunneling-pivoting
+        - collection
+        - command-and-control
+        - exfiltration
+        - web-application
+        - active-directory
+        - cloud
+    validations:
+      required: true
+  - type: input
+    id: attack
+    attributes:
+      label: MITRE ATT&CK ID(s)
+      placeholder: T1558.003
+  - type: textarea
+    id: notes
+    attributes:
+      label: Key commands / notes
+      description: Rough commands or references — a maintainer or you can turn this into a full entry.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This is a publicly-documented technique for authorized testing, and I can include detection + remediation.
+          required: true
