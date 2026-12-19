@@ -12,7 +12,7 @@
 
 # offsec-codex
 
-**A structured, MITRE ATT&CK-mapped field manual for offensive security.**
+**A structured, MITRE ATT&CK-mapped offensive security cheat sheet and field manual — for red team, penetration testing, VAPT and OSCP.**
 
 Cheat-sheets are everywhere — and they're almost all the same unstructured wall
 of Markdown you scroll and `Ctrl-F`. offsec-codex is different: it's a

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://jyothendra-offsec.github.io/offsec-codex/sitemap.xml

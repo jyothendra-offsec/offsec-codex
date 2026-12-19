@@ -52,6 +52,8 @@ def parse(text: str) -> Tuple[dict, str]:
     parts = text.split("---", 2)
     if len(parts) < 3:
         raise ValueError("front-matter block is not closed with '---'")
+    if len(parts[1]) > 16384:
+        raise ValueError("front-matter block is too large")
     meta = yaml.safe_load(parts[1]) or {}
     if not isinstance(meta, dict):
         raise ValueError("front-matter is not a mapping")

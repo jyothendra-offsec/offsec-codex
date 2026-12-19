@@ -61,6 +61,97 @@ def build_data() -> list:
     return data
 
 
+import html as _html
+
+_URL_RE = re.compile(r"\bhttps?://[^\s)]+")
+
+
+def _esc(s: str) -> str:
+    return _html.escape(s or "", quote=True)
+
+
+def _inline(s: str) -> str:
+    s = _esc(s)
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
+    s = _URL_RE.sub(lambda m: f'<a href="{m.group(0)}" target="_blank" rel="noopener">{m.group(0)}</a>', s)
+    return s
+
+
+def _codeblock(raw: str) -> str:
+    raw = re.sub(r"^```[a-z]*\n?", "", raw or "")
+    raw = re.sub(r"```\s*$", "", raw).strip()
+    lines = [f'<span class="cmt">{_esc(l)}</span>' if l.strip().startswith("#") else _esc(l)
+             for l in raw.split("\n")]
+    return f'<div class="code"><button class="copy">Copy</button><pre><code>{chr(10).join(lines)}</code></pre></div>'
+
+
+def _md(src: str) -> str:
+    if not src:
+        return ""
+    lines = src.split("\n")
+    out, i = [], 0
+    while i < len(lines):
+        ln = lines[i]
+        if ln.startswith("```"):
+            b = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                b.append(lines[i]); i += 1
+            i += 1
+            out.append(_codeblock("\n".join(b)))
+            continue
+        if re.match(r"^\s*-\s+", ln):
+            it = []
+            while i < len(lines) and re.match(r"^\s*-\s+", lines[i]):
+                it.append("<li>" + _inline(re.sub(r"^\s*-\s+", "", lines[i])) + "</li>"); i += 1
+            out.append("<ul>" + "".join(it) + "</ul>")
+            continue
+        if ln.strip() == "":
+            i += 1
+            continue
+        out.append("<p>" + _inline(ln) + "</p>"); i += 1
+    return "".join(out)
+
+
+def _attack_url(a: str):
+    m = re.match(r"^T(\d{4})(?:\.(\d{3}))?$", a)
+    if not m:
+        return None
+    return "https://attack.mitre.org/techniques/T" + m.group(1) + ("/" + m.group(2) if m.group(2) else "") + "/"
+
+
+def render_card(d: dict) -> str:
+    """Server-side render one technique card (mirrors the client JS) so the
+    static HTML contains the full, indexable content."""
+    def al(a):
+        u = _attack_url(a)
+        return (f'<a class="tag atk" href="{u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">{_esc(a)}</a>'
+                if u else f'<span class="tag atk">{_esc(a)}</span>')
+    atk = d.get("attack", []) or []
+    atk3 = "".join(al(a) for a in atk[:3])
+    more = f'<span class="more">+{len(atk) - 3}</span>' if len(atk) > 3 else ""
+    plat = d.get("platforms", []) or []
+    platline = f'<span class="sep">·</span><span class="plat">{_esc(", ".join(plat))}</span>' if plat else ""
+    allatk = "".join(al(a) for a in atk)
+    chips = "".join(f'<span class="tag">{_esc(t)}</span>' for t in (d.get("tags", []) or []))
+    rk = d["risk"] if d.get("risk") in ("low", "medium", "high") else ""
+    return (
+        f'<details class="card" id="{_esc(d["id"])}">'
+        f'<summary><svg class="caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg>'
+        f'<div class="su-main"><div class="su-top"><span class="ttl">{_esc(d["title"])}</span>'
+        f'<span class="risk {rk}">{_esc(d["risk"])}</span></div>'
+        f'<div class="su-meta"><span class="tag cat">{_esc(d["category_title"])}</span>{atk3}{more}{platline}</div>'
+        f'</div></summary>'
+        f'<div class="body"><div class="chips">{allatk}{chips}</div>'
+        f'<h3 class="sec">Overview</h3>{_md(d["overview"])}'
+        f'<h3 class="sec">Commands</h3>{_md(d["commands"])}'
+        f'<h3 class="sec">Detection &amp; OPSEC</h3>{_md(d["opsec"])}'
+        f'<h3 class="sec">Remediation</h3>{_md(d["remediation"])}'
+        f'<h3 class="sec">References</h3>{_md(d["references"])}</div></details>'
+    )
+
+
 def main() -> int:
     DOCS.mkdir(exist_ok=True)
     data = build_data()
@@ -72,10 +163,21 @@ def main() -> int:
     (DOCS / "data.json").write_text(json.dumps({"meta": meta, "categories": cats, "techniques": data},
                                                ensure_ascii=False, indent=1), encoding="utf-8")
     (DOCS / ".nojekyll").write_text("")
+    # SEO: let crawlers index the site and find the sitemap.
+    (DOCS / "robots.txt").write_text(
+        f"User-agent: *\nAllow: /\nSitemap: {PAGES_URL}sitemap.xml\n", encoding="utf-8")
+    (DOCS / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f'  <url><loc>{PAGES_URL}</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n'
+        f'  <url><loc>{PAGES_URL}data.json</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>\n'
+        '</urlset>\n', encoding="utf-8")
     banner = ROOT / "assets" / "banner.png"
     if banner.exists():
         shutil.copy2(banner, DOCS / "banner.png")
-    (DOCS / "index.html").write_text(INDEX_HTML, encoding="utf-8")
+    list_html = "".join(render_card(d) for d in data)
+    page = INDEX_HTML.replace("__LIST__", list_html).replace("__TOTAL__", str(meta["entries"]))
+    (DOCS / "index.html").write_text(page, encoding="utf-8")
     print(f"wrote {DOCS}/  ({meta['entries']} entries, {meta['categories']} categories, {meta['attack']} ATT&CK IDs)")
     return 0
 
@@ -91,18 +193,28 @@ INDEX_HTML = r"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>offsec-codex — ATT&CK-mapped offensive security field manual</title>
+<title>Offensive Security Cheat Sheet · 167 MITRE ATT&CK Techniques — offsec-codex</title>
 <meta name="description" content="A structured, MITRE ATT&CK-mapped offensive security field manual. 167 searchable techniques for red team, pentest and VAPT — every entry with copy-paste commands, detection and remediation.">
+<meta name="keywords" content="offensive security, penetration testing, red team, VAPT, MITRE ATT&CK, ATT&CK techniques, pentest cheat sheet, OSCP, OSCP notes, hacking techniques, privilege escalation, active directory attacks, red team cheatsheet, security field manual, cybersecurity">
+<meta name="author" content="jyothendra-offsec">
+<meta name="robots" content="index, follow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'">
+<link rel="canonical" href="__PAGES_URL__">
 <link rel="icon" href="__FAVICON__">
 <meta property="og:type" content="website">
-<meta property="og:title" content="offsec-codex — ATT&CK-mapped offensive security field manual">
-<meta property="og:description" content="167 searchable offensive-security techniques mapped to MITRE ATT&CK — commands, detection and remediation on every entry.">
+<meta property="og:title" content="Offensive Security Cheat Sheet — 167 MITRE ATT&CK Techniques">
+<meta property="og:description" content="A structured offensive security field manual: 167 red team / pentest / VAPT techniques mapped to MITRE ATT&CK, each with commands, detection and remediation.">
 <meta property="og:url" content="__PAGES_URL__">
-<meta property="og:image" content="banner.png">
+<meta property="og:site_name" content="offsec-codex">
+<meta property="og:image" content="__PAGES_URL__banner.png">
+<meta property="og:image:alt" content="offsec-codex — ATT&CK-mapped offensive security field manual">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="offsec-codex">
-<meta name="twitter:description" content="A structured, ATT&CK-mapped offensive security field manual.">
-<meta name="twitter:image" content="banner.png">
+<meta name="twitter:title" content="Offensive Security Cheat Sheet — 167 ATT&CK Techniques">
+<meta name="twitter:description" content="A structured, MITRE ATT&CK-mapped offensive security field manual — commands, detection and remediation on every entry.">
+<meta name="twitter:image" content="__PAGES_URL__banner.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"offsec-codex","alternateName":"Offensive Security Codex","url":"__PAGES_URL__","description":"A structured, MITRE ATT&CK-mapped offensive security field manual \u2014 167 techniques for red team, pentest and VAPT with commands, detection and remediation.","keywords":"offensive security, red team, penetration testing, VAPT, MITRE ATT&CK, OSCP, pentest cheat sheet","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"__PAGES_URL__?q={search_term_string}"},"query-input":"required name=search_term_string"}}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -135,6 +247,13 @@ a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 .gh{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:9px;padding:8px 12px;color:var(--txt);font-size:13.5px;font-weight:500}
 .gh:hover{border-color:var(--acc);text-decoration:none}
 .only-wide{display:inline}
+
+/* intro / SEO hero */
+.intro{border-bottom:1px solid var(--line);background:var(--bg2)}
+.intro-in{max-width:1280px;margin:0 auto;padding:18px 20px}
+.intro h1{font-size:19px;margin:0 0 5px;letter-spacing:-.3px;color:var(--txt)}
+.intro p{margin:0;color:var(--mut);font-size:13.5px;max-width:880px}
+.intro strong{color:var(--txt);font-weight:600}
 
 /* layout */
 .layout{max-width:1280px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:232px 1fr;gap:28px;align-items:start}
@@ -222,6 +341,11 @@ footer{border-top:1px solid var(--line);margin-top:40px}
   </a>
 </div></div>
 
+<section class="intro"><div class="intro-in">
+  <h1>Offensive Security Techniques — MITRE ATT&amp;CK-Mapped Field Manual</h1>
+  <p>offsec-codex is a free, structured <strong>offensive security cheat sheet</strong> and red-team / penetration-testing field manual: <strong>167 techniques</strong> across reconnaissance, privilege escalation, Active Directory, web-application (VAPT) and cloud — each mapped to <strong>MITRE ATT&amp;CK</strong> with copy-paste commands, detection &amp; OPSEC notes, and remediation. OSCP-friendly, searchable, and open source.</p>
+</div></section>
+
 <div class="layout">
   <aside>
     <div class="side-h">Categories</div>
@@ -233,8 +357,8 @@ footer{border-top:1px solid var(--line);margin-top:40px}
     <div class="clear" id="clear" hidden>✕ clear filters</div>
   </aside>
   <main>
-    <div class="count" id="count"></div>
-    <div id="list"></div>
+    <div class="count" id="count"><b>__TOTAL__</b> techniques</div>
+    <div id="list">__LIST__</div>
     <div class="empty" id="empty" hidden>No techniques match.<br><button onclick="resetAll()">Clear filters</button></div>
   </main>
 </div>
@@ -249,7 +373,7 @@ const REPO="__REPO_URL__";
 let DATA={techniques:[],categories:[],meta:{}};
 const state={q:"",cat:null,plat:null,risk:null};
 
-function esc(s){return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function esc(s){return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
 function hl(s){ // highlight query match on already-escaped text
   const q=state.q.trim(); if(!q) return s;
   try{return s.replace(new RegExp("("+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig"),"<mark>$1</mark>");}catch(e){return s;}
@@ -302,11 +426,12 @@ function render(){
     const platline=(d.platforms||[]).length?`<span class="sep">·</span><span class="plat">${esc(d.platforms.join(", "))}</span>`:"";
     const allatk=(d.attack||[]).map(al).join("");
     const chips=(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join("");
+    const rk=["low","medium","high"].includes(d.risk)?d.risk:"";
     return `<details class="card" id="${esc(d.id)}">
       <summary>
         <svg class="caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg>
         <div class="su-main">
-          <div class="su-top"><span class="ttl">${hl(esc(d.title))}</span><span class="risk ${d.risk}">${esc(d.risk)}</span></div>
+          <div class="su-top"><span class="ttl">${hl(esc(d.title))}</span><span class="risk ${rk}">${esc(d.risk)}</span></div>
           <div class="su-meta"><span class="tag cat">${esc(d.category_title)}</span>${atk3}${more}${platline}</div>
         </div>
       </summary>
@@ -353,6 +478,8 @@ fetch('data.json').then(r=>r.json()).then(d=>{
   DATA=d;
   document.getElementById('s-e').textContent=d.meta.entries;
   document.getElementById('s-a').textContent=d.meta.attack;
+  const qp=new URLSearchParams(location.search).get('q');
+  if(qp){state.q=qp;qEl.value=qp;}
   refresh();
   if(location.hash){const el=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(el){el.open=true;el.scrollIntoView();}}
 });
