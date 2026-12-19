@@ -156,18 +156,24 @@ main{padding:26px 0 80px;min-width:0}
 .card{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);margin:12px 0;overflow:hidden;transition:border-color .15s}
 .card:hover{border-color:var(--line2)}
 .card[open]{border-color:var(--line2);box-shadow:0 8px 30px rgba(0,0,0,.25)}
-summary{list-style:none;cursor:pointer;padding:15px 18px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+summary{list-style:none;cursor:pointer;padding:15px 18px;display:flex;align-items:flex-start;gap:12px}
 summary::-webkit-details-marker{display:none}
 summary:hover{background:var(--panel2)}
 .card[open] summary{border-bottom:1px solid var(--line);background:var(--panel2)}
-.caret{color:var(--mut2);transition:transform .18s;flex:none}
+.caret{color:var(--mut2);transition:transform .18s;flex:none;margin-top:4px}
 .card[open] .caret{transform:rotate(90deg)}
-.ttl{font-weight:600;font-size:15.5px;color:var(--txt)}
-.tag{font-size:11px;padding:2.5px 9px;border-radius:11px;border:1px solid var(--line2);color:var(--mut);white-space:nowrap;font-weight:500}
-.tag.cat{color:#fff;background:#1b2231;border-color:#2b3444}
-.tag.atk{color:var(--cyan);font-family:var(--mono);font-size:10.5px}
+.su-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.su-top{display:flex;align-items:center;gap:12px}
+.ttl{font-weight:600;font-size:15.5px;color:var(--txt);flex:1;min-width:0;letter-spacing:-.1px}
+.su-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:12px;color:var(--mut)}
+.su-meta .sep{color:var(--line2)}
+.su-meta .plat{color:var(--mut2);font-size:11.5px;text-transform:capitalize}
+.tag{font-size:11px;padding:2px 9px;border-radius:11px;border:1px solid var(--line2);color:var(--mut);white-space:nowrap;font-weight:500}
+.tag.cat{color:#cdd6e2;background:#1a2130;border-color:#28313f}
+.tag.atk{color:var(--cyan);font-family:var(--mono);font-size:10.5px;padding:1.5px 7px}
 .tag.atk:hover{border-color:var(--cyan);text-decoration:none}
-.risk{margin-left:auto;font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;font-weight:700;padding:3px 9px;border-radius:11px}
+.more{color:var(--mut2);font-size:11px;font-family:var(--mono)}
+.risk{flex:none;font-size:10px;letter-spacing:.6px;text-transform:uppercase;font-weight:700;padding:3px 9px;border-radius:11px}
 .risk.low{color:var(--grn);background:rgba(73,194,106,.12)}
 .risk.medium{color:var(--amber);background:rgba(224,166,72,.12)}
 .risk.high{color:var(--acc2);background:rgba(240,70,63,.14)}
@@ -290,17 +296,22 @@ function render(){
   document.getElementById('count').innerHTML=`<b>${rows.length}</b> technique${rows.length===1?"":"s"}${active?" matching":""}`;
   document.getElementById('empty').hidden=rows.length>0;
   document.getElementById('list').innerHTML=rows.map(d=>{
-    const atk=(d.attack||[]).map(a=>{const u=attackUrl(a);return u?`<a class="tag atk" href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(a)}</a>`:`<span class="tag atk">${esc(a)}</span>`;}).join("");
-    const chips=(d.platforms||[]).concat(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join("");
+    const al=a=>{const u=attackUrl(a);return u?`<a class="tag atk" href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(a)}</a>`:`<span class="tag atk">${esc(a)}</span>`;};
+    const atk3=(d.attack||[]).slice(0,3).map(al).join("");
+    const more=(d.attack||[]).length>3?`<span class="more">+${d.attack.length-3}</span>`:"";
+    const platline=(d.platforms||[]).length?`<span class="sep">·</span><span class="plat">${esc(d.platforms.join(", "))}</span>`:"";
+    const allatk=(d.attack||[]).map(al).join("");
+    const chips=(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join("");
     return `<details class="card" id="${esc(d.id)}">
       <summary>
         <svg class="caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg>
-        <span class="ttl">${hl(esc(d.title))}</span>
-        <span class="tag cat">${esc(d.category_title)}</span>${atk}
-        <span class="risk ${d.risk}">${esc(d.risk)}</span>
+        <div class="su-main">
+          <div class="su-top"><span class="ttl">${hl(esc(d.title))}</span><span class="risk ${d.risk}">${esc(d.risk)}</span></div>
+          <div class="su-meta"><span class="tag cat">${esc(d.category_title)}</span>${atk3}${more}${platline}</div>
+        </div>
       </summary>
       <div class="body">
-        <div class="chips">${chips}</div>
+        <div class="chips">${allatk}${chips}</div>
         <h3 class="sec">Overview</h3>${md(d.overview)}
         <h3 class="sec">Commands</h3>${md(d.commands)}
         <h3 class="sec">Detection &amp; OPSEC</h3>${md(d.opsec)}
