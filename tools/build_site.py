@@ -140,11 +140,10 @@ def render_card(d: dict, collapsed: bool = True) -> str:
         f'<div class="t-head" role="button" tabindex="0" aria-expanded="{str(not collapsed).lower()}">'
         f'<span class="t-stripe r-{rk}"></span>'
         f'<svg class="t-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>'
-        f'<div class="t-mid"><div class="t-l1"><h3 class="t-name">{_esc(d["title"])}</h3>'
-        f'<span class="t-atk">{head_atk}</span></div>'
-        f'<div class="t-l2"><span class="t-cat">{_esc(d["category_title"])}</span>'
-        f'<span class="t-plat">{plat}</span></div></div>'
-        f'<span class="t-rk r-{rk}">{_esc(d["risk"])}</span></div>'
+        f'<h3 class="t-name">{_esc(d["title"])}</h3>'
+        f'<span class="t-atk">{head_atk}</span>'
+        f'<span class="t-right"><span class="t-plat">{plat}</span>'
+        f'<span class="t-rk r-{rk}">{_esc(d["risk"])}</span></span></div>'
         f'<div class="t-detail"><div class="t-inner">'
         f'<div class="t-atks">{all_atk}{tags}</div>'
         f'<section class="t-sec"><h4>Overview</h4>{_md(d["overview"])}</section>'
@@ -177,7 +176,15 @@ def main() -> int:
     banner = ROOT / "assets" / "banner.png"
     if banner.exists():
         shutil.copy2(banner, DOCS / "banner.png")
-    list_html = "".join(render_card(d, collapsed=True) for d in data)
+    parts = []
+    for c in cats:
+        rows = [d for d in data if d["category"] == c["key"]]
+        if not rows:
+            continue
+        parts.append(f'<div class="grp"><span class="grp-t">{_esc(c["title"])}</span>'
+                     f'<span class="grp-n">{len(rows)}</span></div>')
+        parts += [render_card(d, collapsed=True) for d in rows]
+    list_html = "".join(parts)
     page = (INDEX_HTML.replace("__LIST__", list_html)
             .replace("__TOTAL__", str(meta["entries"]))
             .replace("__ATTACK__", str(meta["attack"]))
@@ -225,11 +232,11 @@ INDEX_HTML = r"""<!doctype html>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#14161b;--ink2:#191c22;--raise:#1e222a;--code:#0e1014;
-  --line:#272b33;--line2:#343a45;
-  --paper:#ece8df;--mut:#9b978d;--faint:#6f6b63;
-  --amber:#e8ad4e;--amber2:#f0bd68;--amber-dim:#8f7334;
-  --low:#7ba98c;--med:#cf9440;--high:#cf6f59;
+  --ink:#131519;--ink2:#181b21;--raise:#1d2128;--code:#0d0f13;
+  --line:#242830;--line2:#323742;
+  --paper:#efebe2;--mut:#a4a096;--faint:#716d64;
+  --amber:#eab152;--amber2:#f3c070;--amber-dim:#95794a;
+  --low:#82b398;--med:#d4a152;--high:#d07a62;
   --sans:'Space Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
 }
@@ -260,13 +267,13 @@ a{color:var(--amber);text-decoration:none}a:hover{color:var(--amber2)}
 
 /* masthead */
 .mast{border-bottom:1px solid var(--line)}
-.mast-in{max-width:1180px;margin:0 auto;padding:54px 24px 40px}
-.mast h1{font-size:clamp(34px,5vw,52px);line-height:1.02;font-weight:700;letter-spacing:-1.2px;margin:0;max-width:16ch}
-.mast .lede{margin:20px 0 0;color:var(--mut);font-size:17px;line-height:1.55;max-width:62ch}
+.mast-in{max-width:1180px;margin:0 auto;padding:46px 24px 30px}
+.mast h1{font-size:clamp(32px,4.4vw,46px);line-height:1.0;font-weight:700;letter-spacing:-1.4px;margin:0;max-width:15ch}
+.mast .lede{margin:17px 0 0;color:var(--mut);font-size:15.5px;line-height:1.5;max-width:60ch}
 .mast .lede b{color:var(--paper);font-weight:500}
-.figures{display:flex;gap:44px;margin-top:34px}
-.fig .n{font-size:30px;font-weight:700;letter-spacing:-.5px;line-height:1;font-variant-numeric:tabular-nums}
-.fig .l{margin-top:5px;font-size:13px;color:var(--mut)}
+.figures{display:flex;gap:40px;margin-top:26px}
+.fig .n{font-size:26px;font-weight:700;letter-spacing:-.5px;line-height:1;font-variant-numeric:tabular-nums}
+.fig .l{margin-top:5px;font-size:12.5px;color:var(--mut)}
 .fig:first-child .n{color:var(--amber)}
 
 /* body layout */
@@ -289,23 +296,25 @@ main{padding:30px 0 90px;min-width:0}
 
 /* technique rows */
 .tech{border-bottom:1px solid var(--line)}
-.t-head{position:relative;display:flex;align-items:center;gap:14px;padding:16px 8px 16px 20px;cursor:pointer}
+.grp{display:flex;align-items:baseline;gap:9px;padding:32px 0 11px;margin-top:4px;border-bottom:1px solid var(--line2)}
+.grp:first-child{padding-top:8px}
+.grp-t{font-size:13.5px;font-weight:600;color:var(--paper);letter-spacing:.2px}
+.grp-n{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.t-head{position:relative;display:flex;align-items:center;gap:11px;padding:10px 8px 10px 20px;cursor:pointer}
 .t-head:hover{background:var(--ink2)}
 .t-stripe{position:absolute;left:0;top:0;bottom:0;width:3px}
 .r-low .t-stripe,.t-stripe.r-low{background:var(--low)}
 .r-medium .t-stripe,.t-stripe.r-medium{background:var(--med)}
 .r-high .t-stripe,.t-stripe.r-high{background:var(--high)}
-.t-chev{width:15px;height:15px;flex:none;color:var(--faint);transition:transform .28s cubic-bezier(.33,1,.68,1)}
+.t-chev{width:14px;height:14px;flex:none;color:var(--faint);transition:transform .28s cubic-bezier(.33,1,.68,1)}
 .tech:not(.collapsed) .t-chev{transform:rotate(90deg);color:var(--amber)}
-.t-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.t-l1{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.t-name{margin:0;font-size:16px;font-weight:500;letter-spacing:-.2px;color:var(--paper)}
-.t-atk{font-family:var(--mono);font-size:11.5px;color:var(--amber-dim);display:flex;gap:7px;align-items:baseline}
+.t-name{margin:0;font-size:14.5px;font-weight:500;letter-spacing:-.15px;color:var(--paper);min-width:0}
+.t-atk{font-family:var(--mono);font-size:11px;color:var(--amber-dim);display:flex;gap:6px;align-items:baseline;flex:none}
 .t-atk .atk{color:var(--amber-dim)}.t-atk .atk:hover{color:var(--amber)}
 .t-atk .more{color:var(--faint)}
-.t-l2{font-size:12.5px;color:var(--mut);display:flex;gap:16px}
-.t-plat{color:var(--faint);font-family:var(--mono);font-size:11.5px}
-.t-rk{flex:none;font-size:12px;letter-spacing:.3px;align-self:flex-start;margin-top:2px}
+.t-right{margin-left:auto;display:flex;align-items:center;gap:18px;flex:none;padding-left:14px}
+.t-plat{color:var(--faint);font-family:var(--mono);font-size:11px;white-space:nowrap}
+.t-rk{font-size:11.5px;letter-spacing:.3px}
 .t-rk.r-low{color:var(--low)}.t-rk.r-medium{color:var(--med)}.t-rk.r-high{color:var(--high)}
 
 .t-detail{display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s cubic-bezier(.33,1,.68,1)}
@@ -342,6 +351,8 @@ footer{border-top:1px solid var(--line);margin-top:30px}
   .toc{position:static;max-height:none;overflow:visible;padding:16px 0;border-bottom:1px solid var(--line)}
   .toc .ix{display:flex;flex-wrap:wrap;gap:2px 16px}.toc .ix a{border-left:0;padding-left:0}.toc .ix a.on{border-left:0}
   .figures{gap:28px}.only-wide{display:none}
+  .t-plat{display:none}
+  .mast-in{padding:34px 24px 26px}.mast h1{font-size:34px}
   .bar-in{flex-wrap:wrap}.search{order:3;flex-basis:100%;max-width:none}
 }
 </style></head>
@@ -423,9 +434,8 @@ function card(d){
     <div class="t-head" role="button" tabindex="0" aria-expanded="false">
       <span class="t-stripe r-${rk}"></span>
       <svg class="t-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
-      <div class="t-mid"><div class="t-l1"><h3 class="t-name">${hl(esc(d.title))}</h3><span class="t-atk">${head}</span></div>
-      <div class="t-l2"><span class="t-cat">${esc(d.category_title)}</span><span class="t-plat">${plat}</span></div></div>
-      <span class="t-rk r-${rk}">${esc(d.risk)}</span>
+      <h3 class="t-name">${hl(esc(d.title))}</h3><span class="t-atk">${head}</span>
+      <span class="t-right"><span class="t-plat">${plat}</span><span class="t-rk r-${rk}">${esc(d.risk)}</span></span>
     </div>
     <div class="t-detail"><div class="t-inner">
       <div class="t-atks">${all}${tags}</div>
@@ -443,7 +453,14 @@ function render(){
   document.getElementById('count').innerHTML=`<b>${rows.length}</b> technique${rows.length===1?"":"s"}`;
   document.getElementById('active').textContent=act?"filtered":"";
   document.getElementById('empty').hidden=rows.length>0;
-  document.getElementById('list').innerHTML=rows.map(card).join("");
+  const byCat={};rows.forEach(d=>{(byCat[d.category]=byCat[d.category]||[]).push(d);});
+  let html="";
+  DATA.categories.forEach(c=>{
+    const g=byCat[c.key];if(!g||!g.length)return;
+    html+=`<div class="grp"><span class="grp-t">${esc(c.title)}</span><span class="grp-n">${g.length}</span></div>`;
+    html+=g.map(card).join("");
+  });
+  document.getElementById('list').innerHTML=html;
 }
 function ixItem(label,n,on,fn){const a=document.createElement('a');a.className=on?"on":"";a.onclick=fn;a.innerHTML=`<span>${label}</span>`+(n!=null?`<span class="n">${n}</span>`:"");return a;}
 function fItem(label,on,fn){const s=document.createElement('span');s.className="f"+(on?" on":"");s.textContent=label;s.onclick=fn;return s;}
